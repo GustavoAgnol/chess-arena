@@ -1,29 +1,66 @@
-<link rel="stylesheet" href="./style.css">
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess Arena Online</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
 
 <div class="app">
+
   <header>
     <div>
       <h1>♟ Chess Arena</h1>
       <p>Seu próprio jogo de xadrez</p>
     </div>
-
-    <button id="restart">Nova partida</button>
-    <button id="restart">Nova partida</button>
-
-<select id="bot-level">
-  <option value="novato">Bot Novato</option>
-  <option value="facil">Bot Fácil</option>
-  <option value="medio">Bot Intermediário</option>
-  <option value="dificil">Bot Avançado</option>
-  <option value="especialista">Bot Especialista</option>
-</select>
-    
+    <span id="connection-status">Conectando...</span>
   </header>
 
-  <main>
+  <section id="lobby" class="lobby">
+    <h2>Jogue xadrez online</h2>
+    <p>Crie uma sala ou entre em uma partida existente.</p>
+
+    <button id="create-room">Criar sala online</button>
+
+    <div class="room-entry">
+      <input id="room-code" placeholder="Código da sala"
+             maxlength="6" autocomplete="off">
+      <button id="join-room">Entrar na sala</button>
+    </div>
+
+    <p id="lobby-message" aria-live="polite"></p>
+
+    <hr>
+
+    <h3>Ou jogue contra o computador</h3>
+    <select id="bot-level">
+      <option value="novato">Bot Novato</option>
+      <option value="facil">Bot Fácil</option>
+      <option value="medio">Bot Intermediário</option>
+      <option value="dificil">Bot Avançado</option>
+      <option value="especialista">Bot Especialista</option>
+    </select>
+    <button id="play-bot">Jogar contra o Bot</button>
+  </section>
+
+  <section id="room-info" hidden>
+    <div class="room-bar">
+      <div>
+        <strong>Sala:</strong>
+        <span id="room-display"></span>
+      </div>
+      <button id="copy-room">Copiar convite</button>
+    </div>
+    <p id="room-message">Aguardando adversário...</p>
+    <button id="leave-room">Sair da sala</button>
+  </section>
+
+  <main id="game-area" hidden>
+
     <section class="game">
+
       <div class="player">
         <span class="avatar">♚</span>
         <div>
@@ -41,33 +78,47 @@
           <small id="white-status">Sua vez!</small>
         </div>
       </div>
+
     </section>
 
     <aside class="panel">
       <h2 id="game-status">Brancas jogam</h2>
 
-      <p id="message">
-        Selecione uma peça para começar.
-      </p>
+      <p id="message">Selecione uma peça.</p>
 
       <div class="buttons">
         <button id="undo">Desfazer</button>
         <button id="flip">Virar tabuleiro</button>
+        <button id="restart">Nova partida</button>
+      </div>
+
+      <div id="undo-request" hidden>
+        <p id="undo-message"></p>
+        <button id="accept-undo">Aceitar</button>
+        <button id="reject-undo">Recusar</button>
       </div>
 
       <h3>Histórico de jogadas</h3>
-
       <div id="history"></div>
     </aside>
+
   </main>
 
   <footer>
     Desenvolvido por você · Chess Arena
   </footer>
+
 </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
+<script src="./firebase-init.js"></script>
+<script src="./online.js"></script>
 <script src="./script.js"></script>
+
+</body>
+</html>
