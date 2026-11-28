@@ -1,14 +1,25 @@
-// online.js
 
 const ChessOnline = (() => {
 
   const { auth, database } = window.chessFirebase;
 
   let usuario = null;
-  let salaAtual = null;
-  let listenerAtual = null;
+  let codigoSala = null;
+  let referencia = null;
+  let listener = null;
+  let estadoAtual = null;
+  let corJogador = null;
 
-  // Autenticação anônima
+  const inicial = new Chess().fen();
+
+  function emitirEstado(dados) {
+    estadoAtual = dados;
+
+    if (typeof window.aplicarEstadoOnline === "function") {
+      window.aplicarEstadoOnline(dados);
+    }
+  }
+
   async function conectar() {
     if (auth.currentUser) {
       usuario = auth.currentUser;
@@ -17,38 +28,83 @@ const ChessOnline = (() => {
       usuario = resultado.user;
     }
 
+    document.getElementById("connection-status").textContent =
+      "Conectado";
+
     return usuario;
   }
 
-  // Gerar código da sala
   function gerarCodigo() {
-    return Math.random()
-      .toString(36)
-      .substring(2, 8)
-      .toUpperCase();
+    const caracteres = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let codigo = "";
+
+    for (let i = 0; i < 6; i++) {
+      codigo += caracteres[
+        Math.floor(Math.random() * caracteres.length)
+      ];
+    }
+
+    return codigo;
   }
 
-  // Criar sala
-  async function criarSala() {
+  function reconstruir(movimentos) {
+    const partida = new Chess();
 
+    for (const movimento of movimentos || []) {
+      const resultado = partida.move({
+        from: movimento.slice(0, 2),
+        to: movimento.slice(2, 4),
+        promotion: movimento[4] || "q"
+      });
+
+      if (!resultado) {
+        throw new Error("Histórico de partida inválido.");
+      }
+    }
+
+    return partida;
+  }
+
+  function observar() {
+    if (listener) listener.off();
+
+    listener = referencia;
+
+    listener.on("value", snapshot => {
+      if (!snapshot.exists()) return;
+
+      const sala = snapshot.val();
+
+      if (!sala.players ||
+          (sala.players.white !== usuario.uid &&
+           sala.players.black !== usuario.uid)) {
+        return;
+      }
+
+      corJogador =
+        sala.players.white === usuario.uid ? "w" : "b";
+
+      emitirEstado(sala);
+    });
+  }
+
+  async function criarSala() {
     await conectar();
 
     let codigo;
-    let criada = false;
+    let sucesso = false;
 
-    while (!criada) {
-
+    while (!sucesso) {
       codigo = gerarCodigo();
 
-      const referencia = database.ref("rooms/" + codigo);
+      const ref = database.ref("rooms/" + codigo);
 
-      const resultado = await referencia.transaction(atual => {
-
+      const resultado = await ref.transaction(atual => {
         if (atual !== null) return;
 
         return {
-          createdAt: firebase.database.ServerValue.TIMESTAMP,
           status: "waiting",
+          createdAt: firebase.database.ServerValue.TIMESTAMP,
 
           players: {
             white: usuario.uid,
@@ -56,45 +112,51 @@ const ChessOnline = (() => {
           },
 
           game: {
-            fen: new Chess().fen(),
+            fen: inicial,
             moves: [],
             classifications: {},
             version: 0
-          }
-        };
+          },
 
+          undo: null
+        };
       });
 
-      criada = resultado.committed;
+      sucesso = resultado.committed;
+
+      if (sucesso) {
+        codigoSala = codigo;
+        referencia = ref;
+      }
     }
 
-    salaAtual = codigo;
+    corJogador = "w";
+    observar();
 
-    return codigo;
+    return {
+      codigo,
+      cor: corJogador
+    };
   }
 
-  // Entrar em uma sala
   async function entrarSala(codigo) {
-
     await conectar();
 
     codigo = codigo.trim().toUpperCase();
 
-    const referencia = database.ref("rooms/" + codigo);
+    const ref = database.ref("rooms/" + codigo);
 
-    const resultado = await referencia.transaction(atual => {
+    const resultado = await ref.transaction(atual => {
 
-      if (!atual) return;
+      if (!atual || !atual.players) return;
 
-      if (atual.players.white === usuario.uid) {
+      if (atual.players.white === usuario.uid ||
+          atual.players.black === usuario.uid) {
         return atual;
       }
 
-      if (atual.players.black === usuario.uid) {
-        return atual;
-      }
-
-      if (atual.players.black !== null) {
+      if (atual.status !== "waiting" ||
+          atual.players.black !== null) {
         return;
       }
 
@@ -105,110 +167,216 @@ const ChessOnline = (() => {
     });
 
     if (!resultado.committed) {
-      throw new Error("Sala inexistente ou já preenchida.");
+      throw new Error("Sala inexistente ou já ocupada.");
     }
 
-    salaAtual = codigo;
+    codigoSala = codigo;
+    referencia = ref;
+
+    const sala = resultado.snapshot.val();
+
+    corJogador =
+      sala.players.white === usuario.uid ? "w" : "b";
+
+    observar();
 
     return {
       codigo,
-      cor: resultado.snapshot.val().players.white === usuario.uid
-        ? "w"
-        : "b"
+      cor: corJogador
     };
   }
 
-  // Escutar alterações da partida
-  function ouvirSala(callback) {
-
-    if (!salaAtual) {
-      throw new Error("Nenhuma sala selecionada.");
+  async function jogar(origem, destino, promocao = "q") {
+    if (!estadoAtual || !usuario) {
+      throw new Error("Partida não conectada.");
     }
 
-    if (listenerAtual) {
-      listenerAtual.off();
-    }
+    if (partida.version !== dados.version) return;
 
-    listenerAtual = database.ref("rooms/" + salaAtual);
+    const ref = referencia;
 
-    listenerAtual.on("value", snapshot => {
+    const resultado = await ref.transaction(atual => {
 
-      if (!snapshot.exists()) return;
+      if (!atual ||
+          atual.status !== "playing" ||
+          atual.undo) return;
 
-      callback(snapshot.val());
-
-    });
-  }
-
-  // Registrar movimento com transação
-  async function registrarMovimento(dados) {
-
-    if (!salaAtual || !usuario) {
-      throw new Error("Você não está conectado a uma sala.");
-    }
-
-    const referencia = database.ref("rooms/" + salaAtual);
-
-    const resultado = await referencia.transaction(atual => {
-
-      if (!atual || atual.status !== "playing") return;
-
-      const jogadores = atual.players;
       const partida = atual.game;
-
       const vez = partida.fen.split(" ")[1];
 
-      const jogadorDaVez = vez === "w"
-        ? jogadores.white
-        : jogadores.black;
+      const donoDaVez =
+        vez === "w"
+          ? atual.players.white
+          : atual.players.black;
 
-      if (jogadorDaVez !== usuario.uid) return;
+      if (donoDaVez !== usuario.uid) return;
 
-      if (partida.version !== dados.version) return;
+      const jogo = reconstruir(partida.moves);
 
-      partida.moves.push(dados.san);
-      partida.fen = dados.fen;
+      const movimento = jogo.move({
+        from: origem,
+        to: destino,
+        promotion: promocao
+      });
+
+      if (!movimento) return;
+
+      const uci = movimento.from +
+        movimento.to +
+        (movimento.promotion || "");
+
+      partida.moves.push(uci);
+      partida.fen = jogo.fen();
       partida.version++;
-
-      if (dados.classificacao) {
-        partida.classifications[partida.moves.length] =
-          dados.classificacao;
-      }
 
       return atual;
     });
 
     if (!resultado.committed) {
       throw new Error(
-        "Movimento recusado. Verifique se é sua vez ou se a partida foi atualizada."
+        "Movimento não permitido. Verifique a vez de jogar."
       );
     }
   }
 
-  function sairDaEscuta() {
-    if (listenerAtual) {
-      listenerAtual.off();
-      listenerAtual = null;
+  async function salvarClassificacao(numero, classificacao) {
+    const resultado = await referencia.transaction(atual => {
+      if (!atual || !atual.game) return;
+
+      if (atual.game.moves.length < numero) return;
+
+      atual.game.classifications =
+        atual.game.classifications || {};
+
+      atual.game.classifications[numero] = classificacao;
+
+      return atual;
+    });
+
+    return resultado.committed;
+  }
+
+  async function solicitarDesfazer() {
+    const resultado = await referencia.transaction(atual => {
+      if (!atual ||
+          atual.status !== "playing" ||
+          atual.undo ||
+          atual.game.moves.length === 0) return;
+
+      if (atual.players.white !== usuario.uid &&
+          atual.players.black !== usuario.uid) return;
+
+      const adversario =
+        atual.players.white === usuario.uid
+          ? atual.players.black
+          : atual.players.white;
+
+      if (!adversario) return;
+
+      atual.undo = {
+        requester: usuario.uid,
+        recipient: adversario,
+        status: "pending",
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        version: atual.game.version
+      };
+
+      return atual;
+    });
+
+    if (!resultado.committed) {
+      throw new Error("Não foi possível solicitar o desfazer.");
     }
   }
 
-  function obterUsuario() {
-    return usuario;
+  async function responderDesfazer(aceitar) {
+    const resultado = await referencia.transaction(atual => {
+
+      if (!atual || !atual.undo ||
+          atual.undo.status !== "pending") return;
+
+      if (atual.undo.recipient !== usuario.uid) return;
+
+      if (aceitar) {
+
+        const movimentos = atual.game.moves.slice(0, -1);
+
+        const jogo = reconstruir(movimentos);
+
+        atual.game.moves = movimentos;
+        atual.game.fen = jogo.fen();
+        atual.game.version++;
+
+        if (atual.game.classifications) {
+          delete atual.game.classifications[
+            movimentos.length + 1
+          ];
+        }
+      }
+
+      atual.undo = null;
+
+      return atual;
+    });
+
+    if (!resultado.committed) {
+      throw new Error("Não foi possível responder à solicitação.");
+    }
   }
 
-  function obterSala() {
-    return salaAtual;
+  async function cancelarDesfazer() {
+    const resultado = await referencia.transaction(atual => {
+      if (!atual || !atual.undo ||
+          atual.undo.requester !== usuario.uid ||
+          atual.undo.status !== "pending") return;
+
+      atual.undo = null;
+      return atual;
+    });
+
+    if (!resultado.committed) {
+      throw new Error("Não foi possível cancelar o pedido.");
+    }
+  }
+
+  async function sair() {
+    if (listener) {
+      listener.off();
+      listener = null;
+    }
+
+    codigoSala = null;
+    referencia = null;
+    estadoAtual = null;
+    corJogador = null;
+  }
+
+  function obterCor() {
+    return corJogador;
+  }
+
+  function obterEstado() {
+    return estadoAtual;
+  }
+
+  function obterCodigo() {
+    return codigoSala;
   }
 
   return {
     conectar,
     criarSala,
     entrarSala,
-    ouvirSala,
-    registrarMovimento,
-    sairDaEscuta,
-    obterUsuario,
-    obterSala
+    jogar,
+    salvarClassificacao,
+    solicitarDesfazer,
+    responderDesfazer,
+    cancelarDesfazer,
+    sair,
+    obterCor,
+    obterEstado,
+    obterCodigo,
+    obterUsuario: () => usuario
   };
 
 })();
