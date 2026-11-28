@@ -289,7 +289,7 @@ function desenharPecas() {
         elemento.draggable = true;
 
         elemento.addEventListener("dragstart", event => {
-          if (jogo.turn() === "b" || pensandoBot) {
+          if (pensandoBot) {
             event.preventDefault();
             return;
           }
@@ -392,7 +392,7 @@ function desenharTabuleiro() {
 // =====================================
 
 function clicarCasa(casa) {
-  if (jogo.turn() === "b" || pensandoBot) return;
+  if (pensandoBot) return;
 
   const peca = jogo.get(casa);
 
@@ -467,10 +467,10 @@ classificacoesJogadas.set(numeroJogada, "Analisando...");
   // Criar espaço para a classificação
  avaliarJogada(fenAntes, fenDepois, corJogador, numeroJogada);
 
-  // Se for a vez das pretas, chamar o bot
-  if (jogo.turn() === "b" && !jogo.game_over()) {
-    setTimeout(jogadaBot, 300);
-  }
+  // // Se for a vez das pretas, chamar o bot
+  // if (jogo.turn() === "b" && !jogo.game_over()) {
+  //   setTimeout(jogadaBot, 300);
+  // }
 }
 
 // =====================================
