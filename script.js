@@ -1,4 +1,4 @@
-const jogo = new Chess();
+let jogo = new Chess();
 
 const tabuleiro = document.getElementById("board");
 const status = document.getElementById("game-status");
@@ -10,6 +10,12 @@ let movimentosPossiveis = [];
 let tabuleiroInvertido = false;
 let ultimaJogada = null;
 let pensandoBot = false;
+
+let onlineMode = false;
+let onlineColor = null;
+let onlineVersion = 0;
+let ultimoTotalOnline = 0;
+let processandoOnline = false;
 
 const camadaPecas = document.createElement("div");
 camadaPecas.className = "piece-layer";
@@ -159,13 +165,25 @@ function pontuacaoBrancas(resultado, fen) {
 // AVALIAÇÃO DAS JOGADAS
 // =====================================
 
+function salvarClassificacao(numero, classificacao) {
+
+  classificacoesJogadas.set(numero, classificacao);
+
+  atualizarHistorico();
+
+  if (onlineMode) {
+    ChessOnline.salvarClassificacao(
+      numero,
+      classificacao
+    ).catch(console.error);
+  }
+}
+
 async function avaliarJogada(fenAntes, fenDepois, corJogador, numeroJogada) {
   // Primeiro, verificar se o lance é de abertura
-console.log("AVALIAÇÃO INICIADA:", numeroJogada, fenDepois);
+  console.log("AVALIAÇÃO INICIADA:", numeroJogada, fenDepois);
   if (ehLanceDeLivro(numeroJogada)) {
-    classificacoesJogadas.set(numeroJogada, "Livro");
-console.log("LANCE DE LIVRO:", numeroJogada);
-    atualizarHistorico();
+    salvarClassificacao(numeroJogada, "Livro");
     return;
   }
 
@@ -173,8 +191,7 @@ console.log("LANCE DE LIVRO:", numeroJogada);
   const jogoDepois = new Chess(fenDepois);
 
   if (jogoDepois.in_checkmate()) {
-    classificacoesJogadas.set(numeroJogada, "Xeque-mate");
-    atualizarHistorico();
+    salvarClassificacao(numeroJogada, classificacao);
     return;
   }
 
@@ -289,7 +306,7 @@ function desenharPecas() {
         elemento.draggable = true;
 
         elemento.addEventListener("dragstart", event => {
-          if (jogo.turn() === "b" || pensandoBot) {
+          if (pensandoBot) {
             event.preventDefault();
             return;
           }
@@ -392,7 +409,10 @@ function desenharTabuleiro() {
 // =====================================
 
 function clicarCasa(casa) {
-  if (jogo.turn() === "b" || pensandoBot) return;
+  if ((!onlineMode && jogo.turn() === "b") ||
+    pensandoBot ||
+    processandoOnline
+  ) return;
 
   const peca = jogo.get(casa);
 
@@ -429,7 +449,27 @@ function mostrarMovimentos(casa) {
 // =====================================
 
 async function moverPeca(origem, destino, movimentoDoBot = false) {
-  if (pensandoBot && !movimentoDoBot) return;
+  if (onlineMode && !movimentoDoBot) {
+
+    if (processandoOnline) return;
+
+    if (jogo.turn() !== onlineColor) {
+      mensagem.textContent = "Aguarde sua vez de jogar.";
+      return;
+    }
+
+    processandoOnline = true;
+
+    try {
+      await ChessOnline.jogar(origem, destino, "q");
+    } catch (erro) {
+      mensagem.textContent = erro.message;
+    } finally {
+      processandoOnline = false;
+    }
+
+    return;
+  }
 
   const fenAntes = jogo.fen();
   const corJogador = jogo.turn();
@@ -455,7 +495,7 @@ async function moverPeca(origem, destino, movimentoDoBot = false) {
   const fenDepois = jogo.fen();
   const numeroJogada = jogo.history().length;
 
-classificacoesJogadas.set(numeroJogada, "Analisando...");
+  classificacoesJogadas.set(numeroJogada, "Analisando...");
 
   // Atualizar última jogada
   ultimaJogada = movimento;
@@ -465,10 +505,13 @@ classificacoesJogadas.set(numeroJogada, "Analisando...");
   desenharTabuleiro();
 
   // Criar espaço para a classificação
- avaliarJogada(fenAntes, fenDepois, corJogador, numeroJogada);
+  avaliarJogada(fenAntes, fenDepois, corJogador, numeroJogada);
 
-  // Se for a vez das pretas, chamar o bot
-  if (jogo.turn() === "b" && !jogo.game_over()) {
+  if (
+    !onlineMode &&
+    jogo.turn() === "b" &&
+    !jogo.game_over()
+  ) {
     setTimeout(jogadaBot, 300);
   }
 }
@@ -575,11 +618,156 @@ function atualizarHistorico() {
     historico.appendChild(preta);
   }
 }
+// =======================================
+
+
+window.aplicarEstadoOnline = function(sala) {
+
+  if (!sala || !sala.game) return;
+
+  const movimentos = sala.game.moves || [];
+
+  const partida = new Chess();
+
+  const cancelar = document.getElementById("cancel-undo");
+
+  cancelar.hidden = souDestinatario;
+
+  for (const uci of movimentos) {
+    const resultado = partida.move({
+      from: uci.substring(0, 2),
+      to: uci.substring(2, 4),
+      promotion: uci.substring(4) || "q"
+    });
+
+    if (!resultado) {
+      mensagem.textContent =
+        "Erro ao reconstruir a partida online.";
+      return;
+    }
+  }
+
+  const fenAntes = jogo.fen();
+  const totalAnterior = ultimoTotalOnline;
+
+  jogo = partida;
+  onlineVersion = sala.game.version || 0;
+
+  ultimaJogada = jogo.history({ verbose: true }).slice(-1)[0] || null;
+
+  classificacoesJogadas.clear();
+
+  const classificacoes = sala.game.classifications || {};
+
+  Object.entries(classificacoes).forEach(([numero, valor]) => {
+    classificacoesJogadas.set(Number(numero), valor);
+  });
+
+  selecionada = null;
+  movimentosPossiveis = [];
+
+  ultimoTotalOnline = movimentos.length;
+
+  desenharTabuleiro();
+
+  const aguardando = sala.status === "waiting";
+
+  document.getElementById("room-message").textContent =
+    aguardando
+      ? "Aguardando o segundo jogador..."
+      : "Os dois jogadores estão conectados à sala.";
+
+  document.getElementById("black-status").textContent =
+    sala.players.black
+      ? (jogo.turn() === "b" ? "Sua vez!" : "Aguardando...")
+      : "Aguardando adversário...";
+
+  document.getElementById("white-status").textContent =
+    sala.players.white
+      ? (jogo.turn() === "w" ? "Sua vez!" : "Aguardando...")
+      : "Aguardando adversário...";
+
+  if (sala.undo && sala.undo.status === "pending") {
+
+    const area = document.getElementById("undo-request");
+    const mensagemUndo = document.getElementById("undo-message");
+
+    area.hidden = false;
+
+    const souDestinatario =
+      sala.undo.recipient === ChessOnline.obterUsuario?.()?.uid;
+
+    // A identificação do destinatário é feita pela API abaixo.
+    if (souDestinatario) {
+      mensagemUndo.textContent =
+        "Seu adversário solicitou desfazer a última jogada.";
+
+      document.getElementById("accept-undo").hidden = false;
+      document.getElementById("reject-undo").hidden = false;
+    } else {
+      mensagemUndo.textContent =
+        "Aguardando resposta do adversário ao pedido de desfazer.";
+
+      document.getElementById("accept-undo").hidden = true;
+      document.getElementById("reject-undo").hidden = true;
+    }
+
+  } else {
+    document.getElementById("undo-request").hidden = true;
+  }
+
+  // Analisar somente o último lance feito pelo próprio jogador.
+  if (
+    movimentos.length > 0 &&
+    movimentos.length > totalAnterior &&
+    onlineColor === (movimentos.length % 2 === 1 ? "w" : "b")
+  ) {
+    const numero = movimentos.length;
+
+    if (!classificacoesJogadas.has(numero)) {
+
+      const antes = new Chess();
+
+      movimentos.slice(0, -1).forEach(uci => {
+        antes.move({
+          from: uci.substring(0, 2),
+          to: uci.substring(2, 4),
+          promotion: uci.substring(4) || "q"
+        });
+      });
+
+      classificacoesJogadas.set(numero, "Analisando...");
+
+      atualizarHistorico();
+
+      avaliarJogada(
+        antes.fen(),
+        jogo.fen(),
+        onlineColor,
+        numero
+      );
+    }
+  }
+
+  if (sala.undo === null || !sala.undo) {
+    document.getElementById("undo-request").hidden = true;
+  }
+};
+
+
+
 // =====================================
 // BOTÕES
 // =====================================
 
 document.getElementById("restart").addEventListener("click", () => {
+  
+  if (onlineMode) {
+  mensagem.textContent =
+    "Para iniciar outra partida, crie uma nova sala.";
+  return;
+}
+
   jogo.reset();
 
   pensandoBot = false;
@@ -590,10 +778,25 @@ document.getElementById("restart").addEventListener("click", () => {
   desenharTabuleiro();
 });
 
-document.getElementById("undo").addEventListener("click", () => {
-  if (pensandoBot) return;
+document.getElementById("undo").addEventListener("click", async () => {
 
-  // Desfazer a jogada do bot e a do jogador
+  if (pensandoBot || processandoOnline) return;
+
+  if (onlineMode) {
+    try {
+      await ChessOnline.solicitarDesfazer();
+
+      mensagem.textContent =
+        "Solicitação enviada ao adversário.";
+
+    } catch (erro) {
+      mensagem.textContent = erro.message;
+    }
+
+    return;
+  }
+
+  // Modo contra o Bot: desfazer a rodada normalmente.
   if (jogo.history().length >= 2) {
     jogo.undo();
     jogo.undo();
@@ -602,6 +805,7 @@ document.getElementById("undo").addEventListener("click", () => {
   }
 
   const historicoCompleto = jogo.history({ verbose: true });
+
   ultimaJogada = historicoCompleto.length
     ? historicoCompleto[historicoCompleto.length - 1]
     : null;
@@ -611,6 +815,41 @@ document.getElementById("undo").addEventListener("click", () => {
 
   desenharTabuleiro();
 });
+
+document.getElementById("accept-undo").addEventListener(
+  "click",
+  async () => {
+    try {
+      await ChessOnline.responderDesfazer(true);
+    } catch (erro) {
+      mensagem.textContent = erro.message;
+    }
+  }
+);
+
+document.getElementById("reject-undo").addEventListener(
+  "click",
+  async () => {
+    try {
+      await ChessOnline.responderDesfazer(false);
+    } catch (erro) {
+      mensagem.textContent = erro.message;
+    }
+  }
+);
+
+document.getElementById("cancel-undo").addEventListener(
+  "click",
+  async () => {
+    try {
+      await ChessOnline.cancelarDesfazer();
+    } catch (erro) {
+      mensagem.textContent = erro.message;
+    }
+  }
+);
+
+document.getElementById("cancel-undo").hidden = true;
 
 document.getElementById("flip").addEventListener("click", () => {
   tabuleiroInvertido = !tabuleiroInvertido;
@@ -624,6 +863,128 @@ document.getElementById("flip").addEventListener("click", () => {
   // Recolocar a camada de peças por cima
   tabuleiro.appendChild(camadaPecas);
 });
+// =====================================
+
+
+const lobby = document.getElementById("lobby");
+const gameArea = document.getElementById("game-area");
+const roomInfo = document.getElementById("room-info");
+
+function mostrarPartida(codigo, cor) {
+
+  onlineMode = true;
+  onlineColor = cor;
+
+  lobby.hidden = true;
+  roomInfo.hidden = false;
+  gameArea.hidden = false;
+
+  document.getElementById("room-display").textContent = codigo;
+
+  document.getElementById("message").textContent =
+    cor === "w"
+      ? "Você joga com as brancas."
+      : "Você joga com as pretas.";
+
+  desenharTabuleiro();
+}
+
+document.getElementById("create-room").addEventListener(
+  "click",
+  async () => {
+
+    const botao = document.getElementById("create-room");
+
+    try {
+      botao.disabled = true;
+
+      const sala = await ChessOnline.criarSala();
+
+      mostrarPartida(sala.codigo, sala.cor);
+
+    } catch (erro) {
+      document.getElementById("lobby-message").textContent =
+        erro.message;
+    } finally {
+      botao.disabled = false;
+    }
+  }
+);
+
+document.getElementById("join-room").addEventListener(
+  "click",
+  async () => {
+
+    const codigo = document.getElementById("room-code").value;
+
+    try {
+      const sala = await ChessOnline.entrarSala(codigo);
+
+      mostrarPartida(sala.codigo, sala.cor);
+
+    } catch (erro) {
+      document.getElementById("lobby-message").textContent =
+        erro.message;
+    }
+  }
+);
+
+document.getElementById("copy-room").addEventListener(
+  "click",
+  async () => {
+
+    const codigo = ChessOnline.obterCodigo();
+
+    const convite =
+      location.origin + location.pathname +
+      "?sala=" + codigo;
+
+    try {
+      await navigator.clipboard.writeText(convite);
+
+      document.getElementById("room-message").textContent =
+        "Link da partida copiado!";
+    } catch {
+      document.getElementById("room-message").textContent =
+        "Código da sala: " + codigo;
+    }
+  }
+);
+
+// Jogar contra o computador
+document.getElementById("play-bot").addEventListener(
+  "click",
+  () => {
+
+    onlineMode = false;
+    onlineColor = null;
+
+    lobby.hidden = true;
+    roomInfo.hidden = true;
+    gameArea.hidden = false;
+
+    jogo.reset();
+
+    classificacoesJogadas.clear();
+
+    selecionada = null;
+    movimentosPossiveis = [];
+    ultimaJogada = null;
+
+    desenharTabuleiro();
+  }
+);
+
+// Entrar automaticamente pelo link de convite
+const parametros = new URLSearchParams(location.search);
+const salaConvite = parametros.get("sala");
+
+if (salaConvite) {
+  document.getElementById("room-code").value =
+    salaConvite.toUpperCase();
+}
+
+
 
 // =====================================
 // INICIAR
