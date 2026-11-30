@@ -9,6 +9,7 @@ const ChessOnline = (() => {
   let listener = null;
   let estadoAtual = null;
   let corJogador = null;
+  let promessaConexao = null;
 
   const inicial = new Chess().fen();
 
@@ -20,18 +21,39 @@ const ChessOnline = (() => {
     }
   }
 
-  async function conectar() {
-    if (auth.currentUser) {
-      usuario = auth.currentUser;
-    } else {
-      const resultado = await auth.signInAnonymously();
-      usuario = resultado.user;
+  function definirStatusConexao(texto) {
+    const elemento = document.getElementById("connection-status");
+
+    if (elemento) elemento.textContent = texto;
+  }
+
+  function conectar() {
+    if (usuario) {
+      definirStatusConexao("Conectado");
+      return Promise.resolve(usuario);
     }
 
-    document.getElementById("connection-status").textContent =
-      "Conectado";
+    if (auth.currentUser) {
+      usuario = auth.currentUser;
+      definirStatusConexao("Conectado");
+      return Promise.resolve(usuario);
+    }
 
-    return usuario;
+    if (!promessaConexao) {
+      promessaConexao = auth.signInAnonymously()
+        .then(resultado => {
+          usuario = resultado.user;
+          definirStatusConexao("Conectado");
+          return usuario;
+        })
+        .catch(erro => {
+          promessaConexao = null;
+          definirStatusConexao("Falha na conexão");
+          throw erro;
+        });
+    }
+
+    return promessaConexao;
   }
 
   function gerarCodigo() {
@@ -71,7 +93,17 @@ const ChessOnline = (() => {
     listener = referencia;
 
     listener.on("value", snapshot => {
-      if (!snapshot.exists()) return;
+      if (!snapshot.exists()) {
+        if (estadoAtual) {
+          estadoAtual = null;
+
+          if (typeof window.aoEncerrarSalaOnline === "function") {
+            window.aoEncerrarSalaOnline();
+          }
+        }
+
+        return;
+      }
 
       const sala = snapshot.val();
 
@@ -85,6 +117,22 @@ const ChessOnline = (() => {
         sala.players.white === usuario.uid ? "w" : "b";
 
       emitirEstado(sala);
+    });
+  }
+
+  function registrarPresenca() {
+    if (!referencia || !corJogador) return;
+
+    const no = referencia.child(
+      "presence/" + (corJogador === "w" ? "white" : "black")
+    );
+
+    no.set(true).catch(erro => {
+      console.error("Erro ao registrar presença:", erro);
+    });
+
+    no.onDisconnect().set(false).catch(erro => {
+      console.error("Erro ao registrar presença:", erro);
     });
   }
 
@@ -104,11 +152,16 @@ const ChessOnline = (() => {
 
         return {
           status: "waiting",
-          createdAt: firebase.database.ServerValue.TIMESTAMP,
+          createdAt: Date.now(),
 
           players: {
             white: usuario.uid,
             black: null
+          },
+
+          presence: {
+            white: true,
+            black: false
           },
 
           game: {
@@ -132,6 +185,7 @@ const ChessOnline = (() => {
 
     corJogador = "w";
     observar();
+    registrarPresenca();
 
     return {
       codigo,
@@ -146,39 +200,101 @@ const ChessOnline = (() => {
 
     const ref = database.ref("rooms/" + codigo);
 
-    const resultado = await ref.transaction(atual => {
+    // O Firebase executa a transação primeiro contra o cache local. Num
+    // navegador que ainda não leu a sala esse cache está vazio e devolver
+    // undefined abortaria a transação sem consultar o servidor. Um once()
+    // não aquece esse cache; é preciso manter um listener ativo enquanto
+    // a transação roda. Por isso abrimos um listener temporário, esperamos
+    // o primeiro valor e só o removemos depois da transação.
+    let aoValor;
 
-      if (!atual || !atual.players) return;
-
-      if (atual.players.white === usuario.uid ||
-          atual.players.black === usuario.uid) {
-        return atual;
-      }
-
-      if (atual.status !== "waiting" ||
-          atual.players.black !== null) {
-        return;
-      }
-
-      atual.players.black = usuario.uid;
-      atual.status = "playing";
-
-      return atual;
+    const leituraInicial = new Promise((resolve, reject) => {
+      aoValor = resolve;
+      ref.on("value", aoValor, reject);
     });
 
+    let inicial;
+
+    try {
+      const inicialSnap = await leituraInicial;
+      inicial = inicialSnap.val();
+    } catch (erro) {
+      ref.off("value", aoValor);
+      throw new Error("Sala inexistente ou já ocupada.");
+    }
+
+    if (!inicial || !inicial.players) {
+      ref.off("value", aoValor);
+      throw new Error("Sala inexistente ou já ocupada.");
+    }
+
+    let resultado;
+
+    try {
+      resultado = await ref.transaction(atual => {
+
+        if (!atual || !atual.players) return;
+
+        atual.presence = atual.presence || {};
+
+        if (atual.players.white === usuario.uid) {
+          atual.presence.white = true;
+          return atual;
+        }
+
+        if (atual.players.black === usuario.uid) {
+          atual.presence.black = true;
+          return atual;
+        }
+
+        if (atual.players.black) return;
+
+        atual.players.black = usuario.uid;
+        atual.presence.black = true;
+        atual.status = "playing";
+
+        return atual;
+      });
+    } finally {
+      ref.off("value", aoValor);
+    }
+
+    let sala = resultado.snapshot ? resultado.snapshot.val() : null;
+
     if (!resultado.committed) {
+      let snapshot = null;
+
+      try {
+        snapshot = await new Promise((resolve, reject) => {
+          ref.once("value", resolve, reject);
+        });
+      } catch (erro) {
+        throw new Error("Sala inexistente ou já ocupada.");
+      }
+
+      sala = snapshot.val();
+
+      const jaSouJogador = sala && sala.players &&
+        (sala.players.white === usuario.uid ||
+         sala.players.black === usuario.uid);
+
+      if (!jaSouJogador) {
+        throw new Error("Sala inexistente ou já ocupada.");
+      }
+    }
+
+    if (!sala || !sala.players) {
       throw new Error("Sala inexistente ou já ocupada.");
     }
 
     codigoSala = codigo;
     referencia = ref;
 
-    const sala = resultado.snapshot.val();
-
     corJogador =
       sala.players.white === usuario.uid ? "w" : "b";
 
     observar();
+    registrarPresenca();
 
     return {
       codigo,
@@ -187,21 +303,21 @@ const ChessOnline = (() => {
   }
 
   async function jogar(origem, destino, promocao = "q") {
-    if (!estadoAtual || !usuario) {
+    if (!estadoAtual || !usuario || !referencia) {
       throw new Error("Partida não conectada.");
     }
-
-    if (partida.version !== dados.version) return;
 
     const ref = referencia;
 
     const resultado = await ref.transaction(atual => {
 
-      if (!atual ||
-          atual.status !== "playing" ||
-          atual.undo) return;
+    if (!atual ||
+        atual.status !== "playing" ||
+        atual.undo) return;
 
       const partida = atual.game;
+      if (!partida.moves) partida.moves = [];
+      if (!partida.classifications) partida.classifications = {};
       const vez = partida.fen.split(" ")[1];
 
       const donoDaVez =
@@ -240,15 +356,17 @@ const ChessOnline = (() => {
   }
 
   async function salvarClassificacao(numero, classificacao) {
+    if (!referencia) return false;
+
     const resultado = await referencia.transaction(atual => {
-      if (!atual || !atual.game) return;
+    if (!atual || !atual.game) return;
 
-      if (atual.game.moves.length < numero) return;
+    atual.game.moves = atual.game.moves || [];
+    atual.game.classifications = atual.game.classifications || {};
 
-      atual.game.classifications =
-        atual.game.classifications || {};
+    if (atual.game.moves.length < numero) return;
 
-      atual.game.classifications[numero] = classificacao;
+    atual.game.classifications[numero] = classificacao;
 
       return atual;
     });
@@ -257,6 +375,10 @@ const ChessOnline = (() => {
   }
 
   async function solicitarDesfazer() {
+    if (!referencia || !usuario) {
+      throw new Error("Partida não conectada.");
+    }
+
     const resultado = await referencia.transaction(atual => {
       if (!atual ||
           atual.status !== "playing" ||
@@ -265,6 +387,14 @@ const ChessOnline = (() => {
 
       if (atual.players.white !== usuario.uid &&
           atual.players.black !== usuario.uid) return;
+
+      const corUsuario =
+        atual.players.white === usuario.uid ? "w" : "b";
+
+      const vez = atual.game.fen.split(" ")[1];
+
+      // Só é possível desfazer o próprio último lance.
+      if (vez === corUsuario) return;
 
       const adversario =
         atual.players.white === usuario.uid
@@ -277,7 +407,7 @@ const ChessOnline = (() => {
         requester: usuario.uid,
         recipient: adversario,
         status: "pending",
-        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        createdAt: Date.now(),
         version: atual.game.version
       };
 
@@ -290,6 +420,10 @@ const ChessOnline = (() => {
   }
 
   async function responderDesfazer(aceitar) {
+    if (!referencia || !usuario) {
+      throw new Error("Partida não conectada.");
+    }
+
     const resultado = await referencia.transaction(atual => {
 
       if (!atual || !atual.undo ||
@@ -325,6 +459,10 @@ const ChessOnline = (() => {
   }
 
   async function cancelarDesfazer() {
+    if (!referencia || !usuario) {
+      throw new Error("Partida não conectada.");
+    }
+
     const resultado = await referencia.transaction(atual => {
       if (!atual || !atual.undo ||
           atual.undo.requester !== usuario.uid ||
@@ -339,16 +477,43 @@ const ChessOnline = (() => {
     }
   }
 
+  function obterPresencaRef() {
+    if (!referencia || !corJogador) return null;
+
+    return referencia.child(
+      "presence/" + (corJogador === "w" ? "white" : "black")
+    );
+  }
+
   async function sair() {
+    const ref = referencia;
+    const presenca = obterPresencaRef();
+
     if (listener) {
       listener.off();
       listener = null;
     }
 
+    estadoAtual = null;
     codigoSala = null;
     referencia = null;
-    estadoAtual = null;
     corJogador = null;
+
+    if (presenca) {
+      try {
+        await presenca.onDisconnect().cancel();
+      } catch (erro) {
+        console.error("Erro ao cancelar presença:", erro);
+      }
+    }
+
+    if (ref) {
+      try {
+        await ref.remove();
+      } catch (erro) {
+        console.error("Erro ao remover a sala:", erro);
+      }
+    }
   }
 
   function obterCor() {

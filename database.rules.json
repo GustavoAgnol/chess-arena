@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && (!data.exists() || data.child('status').val() == 'waiting' || data.child('players/white').val() == auth.uid || data.child('players/black').val() == auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('players/white').val() == auth.uid) || (data.exists() && (data.child('players/white').val() == auth.uid || data.child('players/black').val() == auth.uid || (data.child('status').val() == 'waiting' && data.child('players/black').val() == null && newData.child('players/black').val() == auth.uid && newData.child('status').val() == 'playing'))))"
+      }
+    }
+  }
+}
