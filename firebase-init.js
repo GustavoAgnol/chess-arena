@@ -1,6 +1,6 @@
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCLKQtV1igpk0AdyTkg3PBmqAPsZJjTJc",
+  apiKey: "AIzaSyCLKQtVl1igpk0AdyTkg3PBmqAPsZJjTJc",
   authDomain: "chess-arena-be5d5.firebaseapp.com",
   databaseURL: "https://chess-arena-be5d5-default-rtdb.firebaseio.com",
   projectId: "chess-arena-be5d5",

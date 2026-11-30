@@ -33,46 +33,44 @@ O Chess Arena transforma o clássico jogo de xadrez em uma experiência moderna 
 
 ## 🧰 Tecnologias
 
-As tecnologias utilizadas podem depender da implementação atual do projeto. Adapte esta seção conforme necessário:
+O projeto é 100% estático (HTML + CSS + JavaScript), sem build e sem instalação:
 
-- HTML5
-- CSS3
-- JavaScript
-- Framework ou biblioteca escolhida pela equipe
-- Ferramentas de teste e build do ecossistema utilizado
+- HTML5, CSS3 e JavaScript puro
+- [chess.js](https://github.com/jhlywa/chess.js) para as regras do xadrez
+- [Firebase Realtime Database + Auth](https://firebase.google.com/) para o modo online
+- [Stockfish 19 Lite (single-thread WASM)](https://github.com/nmrugg/stockfish.js) para o bot e a análise (`engine/`)
 
 ## 🚀 Como executar
 
-Como o projeto ainda pode estar em desenvolvimento, as instruções abaixo representam uma base para aplicações web.
-
-### Pré-requisitos
-
-- Node.js
-- Gerenciador de pacotes npm ou yarn
-- Navegador moderno
-
-### Instalação
+Não é necessário instalar nada. Basta servir os arquivos estáticos:
 
 ```bash
-git clone https://github.com/SEU-USUARIO/chess-arena.git
-cd chess-arena
-npm install
+# opção 1
+npx http-server -c-1 .
+
+# opção 2 (Python)
+python -m http.server 8080
 ```
 
-### Executar em ambiente de desenvolvimento
+Depois abra `http://localhost:8080`.
 
-```bash
-npm run dev
-```
+> Não abra o `index.html` direto como arquivo: o Worker do Stockfish e o Firebase precisam de um servidor HTTP.
 
-### Executar a versão de produção
+### Configuração do Firebase
 
-```bash
-npm run build
-npm start
-```
+No [console do Firebase](https://console.firebase.google.com/) do projeto:
 
-Os comandos reais podem variar conforme o gerenciador e os scripts definidos no projeto.
+1. **Authentication → Sign-in method**: habilite o provedor **Anônimo**.
+2. **Authentication → Settings → Authorized domains**: adicione `localhost` e o domínio do site (ex.: `SEU-USUARIO.github.io`).
+3. **Realtime Database → Rules**: publique o conteúdo de `database.rules.json`.
+4. Em **Configurações do projeto → Seus apps → Web**, copie a configuração e confira `firebase-init.js`
+   (principalmente `apiKey`, `authDomain`, `databaseURL`, `projectId` e `appId`).
+
+### Deploy no GitHub Pages
+
+1. Envie os arquivos para o repositório.
+2. Em **Settings → Pages**, selecione a branch (ex.: `main`) e a pasta `/ (root)`.
+3. Acesse `https://SEU-USUARIO.github.io/chess-arena/`.
 
 ## 🕹️ Como jogar
 
@@ -82,25 +80,35 @@ Os comandos reais podem variar conforme o gerenciador e os scripts definidos no 
 4. Proteja seu rei e ataque as peças adversárias.
 5. Dê xeque-mate para conquistar a vitória.
 
+No modo online, crie uma sala, copie o convite e envie para o adversário.
+Para testar sozinho, use **dois navegadores/perfis diferentes** (o login anônimo é por navegador).
+
 ## 🗂️ Estrutura do projeto
 
 ```text
 chess-arena/
-├── src/          # Código-fonte da aplicação
-├── public/       # Arquivos públicos e estáticos
-├── tests/        # Testes automatizados
-└── README.md     # Documentação do projeto
+├── index.html            # Interface
+├── style.css             # Estilos
+├── script.js             # Tabuleiro, bot e integração com o Stockfish
+├── firebase-init.js      # Configuração do Firebase
+├── online.js             # Salas e sincronização em tempo real
+├── database.rules.json   # Regras do Realtime Database
+├── engine/               # Stockfish 19 Lite (JS + WASM + licença GPL)
+└── README.md
 ```
-
-A estrutura real pode mudar à medida que o projeto evoluir.
 
 ## 🧪 Testes
 
-Para executar os testes disponíveis, utilize:
+Não há suíte automatizada. Para validar o código:
 
 ```bash
-npm test
+node --check script.js
+node --check online.js
+node --check firebase-init.js
 ```
+
+Depois faça um teste manual: criar/entrar em sala em dois navegadores, jogadas, desfazer,
+classificação das jogadas, virar tabuleiro e os níveis do bot.
 
 ## 🤝 Como contribuir
 
