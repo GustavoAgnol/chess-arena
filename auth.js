@@ -147,7 +147,7 @@ if (!supabaseAuth) {
       return;
     }
 
-    document.getElementById("login-email").value = "";
+    document.getElementById("login-username").value = "";
     document.getElementById("login-password").value = "";
     document.getElementById("register-username").value = "";
     document.getElementById("register-email").value = "";
