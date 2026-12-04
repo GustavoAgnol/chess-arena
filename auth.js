@@ -31,7 +31,10 @@ if (!supabaseAuth) {
     const { error } = await supabaseAuth.auth.signUp({
       email,
       password,
-      options: { data: { username } }
+      options: {
+  data: { username },
+  emailRedirectTo: "https://gustavoagnol.github.io/chess-arena/email-confirmado.html"
+}
     });
 
     mostrarMensagem(error ? error.message : "Cadastro realizado! Verifique seu e-mail.");
