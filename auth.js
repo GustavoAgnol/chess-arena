@@ -11,6 +11,20 @@ const authTabRegister = document.getElementById("auth-tab-register");
 const loginPanel = document.getElementById("login-panel");
 const registerPanel = document.getElementById("register-panel");
 
+// URL base do site (raiz), usada no link de confirmação do e-mail.
+function urlBaseDoSite() {
+  if (location.pathname.endsWith("/")) {
+    return location.origin + location.pathname;
+  }
+
+  // Sem extensão no último segmento: trata como pasta (ex.: /chess-arena).
+  if (!/\.[^/]+$/.test(location.pathname)) {
+    return location.origin + location.pathname + "/";
+  }
+
+  return location.origin + location.pathname.replace(/[^/]*$/, "");
+}
+
 function mostrarMensagem(texto, erro = false) {
   if (!accountMessage) return;
 
@@ -62,7 +76,7 @@ if (!supabaseAuth) {
       password,
       options: {
         data: { username },
-        emailRedirectTo: "https://gustavoagnol.github.io/chess-arena/email-confirmado.html"
+        emailRedirectTo: urlBaseDoSite()
       }
     });
 

@@ -94,6 +94,23 @@ No [console do Firebase](https://console.firebase.google.com/) do projeto:
 4. Em **Configurações do projeto → Seus apps → Web**, copie a configuração e confira `firebase-init.js`
    (principalmente `apiKey`, `authDomain`, `databaseURL`, `projectId` e `appId`).
 
+### Configuração do Supabase Auth
+
+No painel do Supabase, em **Authentication → URL Configuration**:
+
+1. **Site URL:** `https://gustavoagnol.github.io/chess-arena/`
+2. **Redirect URLs:** adicione
+   - `https://gustavoagnol.github.io/chess-arena/`
+   - `http://localhost:8080/`
+   - `http://127.0.0.1:8080/`
+
+O link de confirmação do e-mail é gerado com a raiz do site atual
+(`emailRedirectTo` em `auth.js`). Se a URL não estiver na lista de Redirect
+URLs, o Supabase usa o Site URL e o usuário pode cair em uma página antiga.
+
+> Ao trocar de porta ou domínio, adicione a nova URL na lista. Cadastros feitos
+> antes da correção precisam de um novo e-mail de confirmação.
+
 ### Deploy no GitHub Pages
 
 1. Envie os arquivos para o repositório.
