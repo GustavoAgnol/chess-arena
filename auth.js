@@ -1,15 +1,44 @@
+/* =====================================
+   CHESS ARENA — CONTA E SESSÃO
+   ===================================== */
 
 const supabaseAuth = window.chessSupabase;
 
 const accountMessage = document.getElementById("account-message");
 
-function mostrarMensagem(texto) {
+const authTabLogin = document.getElementById("auth-tab-login");
+const authTabRegister = document.getElementById("auth-tab-register");
+const loginPanel = document.getElementById("login-panel");
+const registerPanel = document.getElementById("register-panel");
+
+function mostrarMensagem(texto, erro = false) {
+  if (!accountMessage) return;
+
   accountMessage.textContent = texto;
+  accountMessage.classList.toggle("is-error", Boolean(erro));
 }
 
+function trocarAba(aba) {
+  const loginAtivo = aba === "login";
+
+  authTabLogin?.classList.toggle("is-active", loginAtivo);
+  authTabRegister?.classList.toggle("is-active", !loginAtivo);
+  authTabLogin?.setAttribute("aria-selected", String(loginAtivo));
+  authTabRegister?.setAttribute("aria-selected", String(!loginAtivo));
+
+  if (loginPanel) loginPanel.hidden = !loginAtivo;
+  if (registerPanel) registerPanel.hidden = loginAtivo;
+
+  mostrarMensagem("");
+}
+
+authTabLogin?.addEventListener("click", () => trocarAba("login"));
+authTabRegister?.addEventListener("click", () => trocarAba("register"));
+
 if (!supabaseAuth) {
-  mostrarMensagem("Erro: conexão com o Supabase não encontrada.");
+  mostrarMensagem("Erro: conexão com o Supabase não encontrada.", true);
 } else {
+
   // CADASTRO
   document.getElementById("register-button").addEventListener("click", async () => {
     const username = document.getElementById("register-username").value.trim();
@@ -17,12 +46,12 @@ if (!supabaseAuth) {
     const password = document.getElementById("register-password").value;
 
     if (!username || !email || !password) {
-      mostrarMensagem("Preencha todos os campos.");
+      mostrarMensagem("Preencha todos os campos.", true);
       return;
     }
 
     if (username.length < 3 || password.length < 6) {
-      mostrarMensagem("Use um nome com 3 caracteres e senha com 6 ou mais.");
+      mostrarMensagem("Use um nome com 3 caracteres e senha com 6 ou mais.", true);
       return;
     }
 
@@ -32,18 +61,28 @@ if (!supabaseAuth) {
       email,
       password,
       options: {
-  data: { username },
-  emailRedirectTo: "https://gustavoagnol.github.io/chess-arena/email-confirmado.html"
-}
+        data: { username },
+        emailRedirectTo: "https://gustavoagnol.github.io/chess-arena/email-confirmado.html"
+      }
     });
 
-    mostrarMensagem(error ? error.message : "Cadastro realizado! Verifique seu e-mail.");
+    if (error) {
+      mostrarMensagem(error.message, true);
+      return;
+    }
+
+    mostrarMensagem("Cadastro realizado! Verifique seu e-mail para confirmar.");
   });
 
   // LOGIN
   document.getElementById("login-button").addEventListener("click", async () => {
     const email = document.getElementById("login-email").value.trim();
     const password = document.getElementById("login-password").value;
+
+    if (!email || !password) {
+      mostrarMensagem("Informe e-mail e senha.", true);
+      return;
+    }
 
     mostrarMensagem("Entrando...");
 
@@ -52,38 +91,70 @@ if (!supabaseAuth) {
       password
     });
 
-    mostrarMensagem(error ? error.message : "Login realizado com sucesso!");
-    atualizarConta();
+    if (error) {
+      mostrarMensagem(error.message, true);
+      return;
+    }
+
+    mostrarMensagem("Login realizado com sucesso!");
+    await atualizarConta();
   });
 
   // SAIR
   document.getElementById("logout-button").addEventListener("click", async () => {
     const { error } = await supabaseAuth.auth.signOut();
 
-    mostrarMensagem(error ? error.message : "Você saiu da sua conta.");
-    atualizarConta();
+    if (error) {
+      mostrarMensagem(error.message, true);
+      return;
+    }
+
+    mostrarMensagem("Você saiu da sua conta.");
+    await atualizarConta();
   });
 
   // ATUALIZAR INTERFACE
- async function atualizarConta() {
-  const { data: { user } } = await supabaseAuth.auth.getUser();
+  async function atualizarConta() {
+    const { data: { user } } = await supabaseAuth.auth.getUser();
 
-  const logoutButton = document.getElementById("logout-button");
-  const accountArea = document.getElementById("account-area");
-  const lobby = document.getElementById("lobby");
+    const authShell = document.getElementById("auth-shell");
+    const lobby = document.getElementById("lobby");
+    const userChip = document.getElementById("user-chip");
+    const gameArea = document.getElementById("game-area");
+    const roomInfo = document.getElementById("room-info");
 
-  if (user) {
-    accountArea.hidden = true;
-    lobby.hidden = false;
-    logoutButton.hidden = false;
+    const emPartida =
+      (gameArea && !gameArea.hidden) ||
+      (roomInfo && !roomInfo.hidden);
 
-    lobby.querySelector("h2").textContent =
-      `Olá, ${user.user_metadata?.username || "Jogador"}!`;
-  } else {
-    accountArea.hidden = false;
-    lobby.hidden = true;
-    logoutButton.hidden = true;
+    if (user) {
+      if (authShell) authShell.hidden = true;
+      if (userChip) userChip.hidden = false;
 
-    accountArea.querySelector("h2").textContent = "Conta Chess Arena";
+      if (!emPartida && lobby) lobby.hidden = false;
+
+      const nome =
+        user.user_metadata?.username ||
+        (user.email ? user.email.split("@")[0] : "Jogador");
+
+      const saudacao = document.getElementById("lobby-greeting");
+      if (saudacao) saudacao.textContent = `Olá, ${nome}!`;
+
+      await window.Ranked?.carregarPerfil();
+    } else {
+      if (authShell) authShell.hidden = false;
+      if (lobby) lobby.hidden = true;
+      if (userChip) userChip.hidden = true;
+      if (window.Ranked) {
+        window.Ranked.render();
+      }
+    }
   }
+
+  // Restaura a sessão ao carregar e reage a login/logout.
+  supabaseAuth.auth.onAuthStateChange(() => {
+    atualizarConta();
+  });
+
+  atualizarConta();
 }

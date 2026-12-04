@@ -11,6 +11,9 @@ let tabuleiroInvertido = false;
 let ultimaJogada = null;
 let pensandoBot = false;
 
+let assinaturaPartida = null;
+let resultadoProcessado = false;
+
 let onlineMode = false;
 let onlineColor = null;
 let onlineVersion = 0;
@@ -561,6 +564,16 @@ async function moverPeca(origem, destino, movimentoDoBot = false) {
 
   desenharTabuleiro();
 
+  if (movimento.captured) {
+    window.ChessSounds?.play("capture");
+  } else {
+    window.ChessSounds?.play("move");
+  }
+
+  if (jogo.in_check() && !jogo.game_over()) {
+    window.ChessSounds?.play("check");
+  }
+
   // Criar espaço para a classificação
   avaliarJogada(fenAntes, fenDepois, corJogador, numeroJogada);
 
@@ -612,6 +625,46 @@ async function jogadaBot() {
 // INFORMAÇÕES DA PARTIDA
 // =====================================
 
+function novaAssinaturaBot() {
+  const aleatorio = (window.crypto && typeof crypto.randomUUID === "function")
+    ? crypto.randomUUID()
+    : Date.now() + "-" + Math.random().toString(16).slice(2);
+
+  assinaturaPartida = "bot:" + aleatorio;
+  resultadoProcessado = false;
+}
+
+function verificarFimDeJogo() {
+  if (resultadoProcessado) return;
+
+  const mate = jogo.in_checkmate();
+  const empate = jogo.in_draw();
+
+  if (!mate && !empate) return;
+
+  let resultado;
+
+  if (empate) {
+    resultado = "empate";
+  } else {
+    const vencedor = jogo.turn() === "w" ? "b" : "w";
+
+    if (onlineMode) {
+      resultado = vencedor === onlineColor ? "vitoria_humano" : "derrota";
+    } else {
+      resultado = vencedor === "w" ? "vitoria_bot" : "derrota";
+    }
+  }
+
+  resultadoProcessado = true;
+
+  const assinatura = onlineMode
+    ? "online:" + (ChessOnline.obterCodigo?.() || "sala") + ":" + jogo.history().length
+    : assinaturaPartida;
+
+  window.Ranked?.processarFimDeJogo({ assinatura, resultado });
+}
+
 function atualizarInformacoes() {
   const vez = jogo.turn() === "w" ? "Brancas" : "Pretas";
 
@@ -637,6 +690,8 @@ function atualizarInformacoes() {
   } else if (!pensandoBot) {
     mensagem.textContent = "Selecione uma peça e escolha seu destino.";
   }
+
+  verificarFimDeJogo();
 
   atualizarHistorico();
 }
@@ -732,6 +787,18 @@ window.aplicarEstadoOnline = function(sala) {
   movimentosPossiveis = [];
 
   ultimoTotalOnline = movimentos.length;
+
+  if (movimentos.length > totalAnterior) {
+    if (ultimaJogada?.captured) {
+      window.ChessSounds?.play("capture");
+    } else {
+      window.ChessSounds?.play("move");
+    }
+
+    if (jogo.in_check() && !jogo.game_over()) {
+      window.ChessSounds?.play("check");
+    }
+  }
 
   desenharTabuleiro();
 
@@ -838,6 +905,7 @@ document.getElementById("restart").addEventListener("click", async () => {
   }
 
   jogo.reset();
+  novaAssinaturaBot();
 
   pensandoBot = false;
   selecionada = null;
@@ -960,6 +1028,8 @@ function resetParaLobby() {
   ultimoTotalOnline = 0;
   processandoOnline = false;
   pensandoBot = false;
+  resultadoProcessado = false;
+  assinaturaPartida = null;
 
   lobby.hidden = false;
   roomInfo.hidden = true;
@@ -992,6 +1062,8 @@ function mostrarPartida(codigo, cor) {
 
   onlineMode = true;
   onlineColor = cor;
+  resultadoProcessado = false;
+  assinaturaPartida = null;
 
   lobby.hidden = true;
   roomInfo.hidden = false;
@@ -1101,6 +1173,7 @@ document.getElementById("play-bot").addEventListener(
     gameArea.hidden = false;
 
     jogo.reset();
+    novaAssinaturaBot();
 
     classificacoesJogadas.clear();
 

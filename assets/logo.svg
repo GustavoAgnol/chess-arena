@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Chess Arena">
+  <defs>
+    <linearGradient id="shield" x1="20" y1="8" x2="108" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#123b33"/>
+      <stop offset="0.55" stop-color="#0b1d25"/>
+      <stop offset="1" stop-color="#081018"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6ee7b7"/>
+      <stop offset="0.5" stop-color="#f5c451"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="knight" x1="38" y1="30" x2="92" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#eafff6"/>
+      <stop offset="0.4" stop-color="#a7f3d0"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <circle cx="64" cy="62" r="52" fill="url(#glow)"/>
+
+  <path d="M64 5 113 30v44c0 25-21 44-49 53C36 118 15 99 15 74V30Z"
+        fill="url(#shield)" stroke="url(#edge)" stroke-width="2.5" stroke-linejoin="round"/>
+
+  <path d="M64 13 105 34v39c0 21-17 37-41 45-24-8-41-24-41-45V34Z"
+        fill="none" stroke="#6ee7b7" stroke-opacity="0.22" stroke-width="1.2"/>
+
+  <g opacity="0.9">
+    <circle cx="30" cy="44" r="1.6" fill="#f5c451"/>
+    <circle cx="99" cy="40" r="1.3" fill="#6ee7b7"/>
+    <circle cx="24" cy="80" r="1.2" fill="#6ee7b7"/>
+    <circle cx="104" cy="86" r="1.5" fill="#f5c451"/>
+  </g>
+
+  <text x="64" y="99" text-anchor="middle" font-size="88"
+        font-family="'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2','Noto Sans Symbols','DejaVu Sans','Arial Unicode MS',sans-serif"
+        fill="url(#knight)" stroke="#071018" stroke-width="1.1" paint-order="stroke">&#9822;</text>
+
+  <path d="M46 113 Q64 119 82 113" fill="none" stroke="#f5c451" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+</svg>
