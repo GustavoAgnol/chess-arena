@@ -1,3 +1,5 @@
+![alt text](assets/image.png)
+
 # ♟️ Chess Arena
 
 > Entre no tabuleiro. Planeje seu movimento. Domine a arena.
@@ -28,6 +30,9 @@ O Chess Arena transforma o clássico jogo de xadrez em uma experiência moderna 
 - Detecção de xeque e xeque-mate
 - Layout responsivo
 - Tema visual inspirado em arenas e competições
+- Sistema ranqueado por conta (Supabase) com tiers e leaderboard
+- Efeitos sonoros gerados via Web Audio (com botão de mute)
+- Emblema SVG próprio e favicon
 
 > Os recursos disponíveis podem variar conforme o estágio atual do desenvolvimento.
 
@@ -39,6 +44,31 @@ O projeto é 100% estático (HTML + CSS + JavaScript), sem build e sem instalaç
 - [chess.js](https://github.com/jhlywa/chess.js) para as regras do xadrez
 - [Firebase Realtime Database + Auth](https://firebase.google.com/) para o modo online
 - [Stockfish 19 Lite (single-thread WASM)](https://github.com/nmrugg/stockfish.js) para o bot e a análise (`engine/`)
+
+## 🏆 Sistema ranqueado
+
+Cada conta acumula pontos e sobe de tier:
+
+| Resultado | Pontos |
+| --- | --- |
+| Vitória contra outro jogador (online) | **3** |
+| Vitória contra o bot | **2** |
+| Empate | **1** |
+| Derrota | **0** |
+
+Os tiers são: Bronze, Prata, Ouro, Platina, Diamante, Mestre e Grão-Mestre.
+O lobby mostra seu progresso e um leaderboard com os 5 melhores jogadores.
+
+### Configuração do ranking no Supabase
+
+1. Abra o **SQL Editor** do seu projeto Supabase.
+2. Cole e execute o conteúdo de [`supabase/schema.sql`](supabase/schema.sql).
+3. Pronto: a tabela `profiles`, as políticas RLS, a trigger de cadastro e a
+   função `registrar_resultado` serão criadas automaticamente.
+
+> O app também tenta criar o perfil no primeiro login, caso a trigger ainda
+> não exista. Sem a tabela configurada, o jogo funciona normalmente, mas os
+> pontos não são salvos.
 
 ## 🚀 Como executar
 
@@ -66,6 +96,23 @@ No [console do Firebase](https://console.firebase.google.com/) do projeto:
 4. Em **Configurações do projeto → Seus apps → Web**, copie a configuração e confira `firebase-init.js`
    (principalmente `apiKey`, `authDomain`, `databaseURL`, `projectId` e `appId`).
 
+### Configuração do Supabase Auth
+
+No painel do Supabase, em **Authentication → URL Configuration**:
+
+1. **Site URL:** `https://gustavoagnol.github.io/chess-arena/`
+2. **Redirect URLs:** adicione
+   - `https://gustavoagnol.github.io/chess-arena/`
+   - `http://localhost:8080/`
+   - `http://127.0.0.1:8080/`
+
+O link de confirmação do e-mail é gerado com a raiz do site atual
+(`emailRedirectTo` em `auth.js`). Se a URL não estiver na lista de Redirect
+URLs, o Supabase usa o Site URL e o usuário pode cair em uma página antiga.
+
+> Ao trocar de porta ou domínio, adicione a nova URL na lista. Cadastros feitos
+> antes da correção precisam de um novo e-mail de confirmação.
+
 ### Deploy no GitHub Pages
 
 1. Envie os arquivos para o repositório.
@@ -90,6 +137,12 @@ chess-arena/
 ├── index.html            # Interface
 ├── style.css             # Estilos
 ├── script.js             # Tabuleiro, bot e integração com o Stockfish
+├── auth.js               # Conta (Supabase)
+├── ranked.js             # Pontos, tiers e leaderboard
+├── sounds.js             # Efeitos sonoros (Web Audio)
+├── assets/               # Emblema SVG e favicon
+├── supabase/
+│   └── schema.sql        # Tabela de perfis, RLS, trigger e RPC
 ├── firebase-init.js      # Configuração do Firebase
 ├── online.js             # Salas e sincronização em tempo real
 ├── database.rules.json   # Regras do Realtime Database
@@ -104,11 +157,15 @@ Não há suíte automatizada. Para validar o código:
 ```bash
 node --check script.js
 node --check online.js
+node --check auth.js
+node --check ranked.js
+node --check sounds.js
 node --check firebase-init.js
 ```
 
 Depois faça um teste manual: criar/entrar em sala em dois navegadores, jogadas, desfazer,
-classificação das jogadas, virar tabuleiro e os níveis do bot.
+classificação das jogadas, virar tabuleiro, os níveis do bot, o fim de jogo pontuando
+e o leaderboard.
 
 ## 🤝 Como contribuir
 
