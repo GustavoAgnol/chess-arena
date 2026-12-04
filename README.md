@@ -1,3 +1,5 @@
+![alt text](assets/image.png)
+
 # ♟️ Chess Arena
 
 > Entre no tabuleiro. Planeje seu movimento. Domine a arena.
