@@ -89,30 +89,43 @@ if (!supabaseAuth) {
   });
 
   // LOGIN
+  
+  // LOGIN COM NOME DE USUÁRIO
   document.getElementById("login-button").addEventListener("click", async () => {
-    const email = document.getElementById("login-email").value.trim();
+    const username = document.getElementById("login-username").value.trim();
     const password = document.getElementById("login-password").value;
 
-    if (!email || !password) {
-      mostrarMensagem("Informe e-mail e senha.", true);
+    if (!username || !password) {
+      mostrarMensagem("Informe seu nome de usuário e senha.", true);
       return;
     }
 
     mostrarMensagem("Entrando...");
 
-    const { error } = await supabaseAuth.auth.signInWithPassword({
-      email,
-      password
-    });
+    const { data, error } = await supabaseAuth.functions.invoke(
+      "login-usuario",
+      {
+        body: { username, password }
+      }
+    );
 
-    if (error) {
-      mostrarMensagem(error.message, true);
+    if (error || !data?.session) {
+      mostrarMensagem("Nome de usuário ou senha incorretos.", true);
+      return;
+    }
+
+    const { error: sessionError } =
+      await supabaseAuth.auth.setSession(data.session);
+
+    if (sessionError) {
+      mostrarMensagem("Não foi possível iniciar a sessão.", true);
       return;
     }
 
     mostrarMensagem("Login realizado com sucesso!");
     await atualizarConta();
   });
+
 
   // SAIR
   document.getElementById("logout-button").addEventListener("click", async () => {
