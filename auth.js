@@ -7,101 +7,73 @@ function mostrarMensagem(texto) {
   accountMessage.textContent = texto;
 }
 
-// CADASTRO
-document.getElementById("register-button").addEventListener("click", async () => {
-  const username = document.getElementById("register-username").value.trim();
-  const email = document.getElementById("register-email").value.trim();
-  const password = document.getElementById("register-password").value;
+if (!supabaseAuth) {
+  mostrarMensagem("Erro: conexão com o Supabase não encontrada.");
+} else {
+  // CADASTRO
+  document.getElementById("register-button").addEventListener("click", async () => {
+    const username = document.getElementById("register-username").value.trim();
+    const email = document.getElementById("register-email").value.trim();
+    const password = document.getElementById("register-password").value;
 
-  if (!username || !email || !password) {
-    mostrarMensagem("Preencha todos os campos.");
-    return;
-  }
-
-  if (username.length < 3) {
-    mostrarMensagem("O nome precisa ter pelo menos 3 caracteres.");
-    return;
-  }
-
-  if (password.length < 6) {
-    mostrarMensagem("A senha precisa ter pelo menos 6 caracteres.");
-    return;
-  }
-
-  mostrarMensagem("Criando sua conta...");
-
-  const { error } = await supabaseAuth.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { username }
+    if (!username || !email || !password) {
+      mostrarMensagem("Preencha todos os campos.");
+      return;
     }
+
+    if (username.length < 3 || password.length < 6) {
+      mostrarMensagem("Use um nome com 3 caracteres e senha com 6 ou mais.");
+      return;
+    }
+
+    mostrarMensagem("Criando sua conta...");
+
+    const { error } = await supabaseAuth.auth.signUp({
+      email,
+      password,
+      options: { data: { username } }
+    });
+
+    mostrarMensagem(error ? error.message : "Cadastro realizado! Verifique seu e-mail.");
   });
 
-  if (error) {
-    mostrarMensagem(error.message);
-    return;
-  }
+  // LOGIN
+  document.getElementById("login-button").addEventListener("click", async () => {
+    const email = document.getElementById("login-email").value.trim();
+    const password = document.getElementById("login-password").value;
 
-  mostrarMensagem("Cadastro realizado! Verifique seu e-mail, se solicitado.");
-});
+    mostrarMensagem("Entrando...");
 
-// LOGIN
-document.getElementById("login-button").addEventListener("click", async () => {
-  const email = document.getElementById("login-email").value.trim();
-  const password = document.getElementById("login-password").value;
+    const { error } = await supabaseAuth.auth.signInWithPassword({
+      email,
+      password
+    });
 
-  if (!email || !password) {
-    mostrarMensagem("Preencha seu e-mail e sua senha.");
-    return;
-  }
-
-  mostrarMensagem("Entrando...");
-
-  const { error } = await supabaseAuth.auth.signInWithPassword({
-    email,
-    password
+    mostrarMensagem(error ? error.message : "Login realizado com sucesso!");
+    atualizarConta();
   });
 
-  if (error) {
-    mostrarMensagem(error.message);
-    return;
+  // SAIR
+  document.getElementById("logout-button").addEventListener("click", async () => {
+    const { error } = await supabaseAuth.auth.signOut();
+
+    mostrarMensagem(error ? error.message : "Você saiu da sua conta.");
+    atualizarConta();
+  });
+
+  // ATUALIZAR INTERFACE
+  async function atualizarConta() {
+    const { data: { user } } = await supabaseAuth.auth.getUser();
+
+    document.getElementById("logout-button").hidden = !user;
+
+    document.querySelector("#account-area h2").textContent =
+      user ? `Olá, ${user.user_metadata?.username || "Jogador"}!` : "Conta Chess Arena";
   }
 
-  mostrarMensagem("Login realizado com sucesso!");
-});
+  supabaseAuth.auth.onAuthStateChange(() => {
+    atualizarConta();
+  });
 
-// LOGOUT
-document.getElementById("logout-button").addEventListener("click", async () => {
-  const { error } = await supabaseAuth.auth.signOut();
-
-  if (error) {
-    mostrarMensagem(error.message);
-    return;
-  }
-
-  mostrarMensagem("Você saiu da sua conta.");
-});
-
-// ATUALIZAR INTERFACE
-async function atualizarConta() {
-  const { data: { user } } = await supabaseAuth.auth.getUser();
-
-  const logoutButton = document.getElementById("logout-button");
-  const accountArea = document.getElementById("account-area");
-
-  logoutButton.hidden = !user;
-
-  if (user) {
-    const username = user.user_metadata?.username || "Jogador";
-    accountArea.querySelector("h2").textContent = `Olá, ${username}!`;
-  } else {
-    accountArea.querySelector("h2").textContent = "Conta Chess Arena";
-  }
-}
-
-supabaseAuth.auth.onAuthStateChange(() => {
   atualizarConta();
-});
-
-atualizarConta();
+}
