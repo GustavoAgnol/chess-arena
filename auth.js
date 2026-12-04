@@ -65,18 +65,25 @@ if (!supabaseAuth) {
   });
 
   // ATUALIZAR INTERFACE
-  async function atualizarConta() {
-    const { data: { user } } = await supabaseAuth.auth.getUser();
+ async function atualizarConta() {
+  const { data: { user } } = await supabaseAuth.auth.getUser();
 
-    document.getElementById("logout-button").hidden = !user;
+  const logoutButton = document.getElementById("logout-button");
+  const accountArea = document.getElementById("account-area");
+  const lobby = document.getElementById("lobby");
 
-    document.querySelector("#account-area h2").textContent =
-      user ? `Olá, ${user.user_metadata?.username || "Jogador"}!` : "Conta Chess Arena";
+  if (user) {
+    accountArea.hidden = true;
+    lobby.hidden = false;
+    logoutButton.hidden = false;
+
+    lobby.querySelector("h2").textContent =
+      `Olá, ${user.user_metadata?.username || "Jogador"}!`;
+  } else {
+    accountArea.hidden = false;
+    lobby.hidden = true;
+    logoutButton.hidden = true;
+
+    accountArea.querySelector("h2").textContent = "Conta Chess Arena";
   }
-
-  supabaseAuth.auth.onAuthStateChange(() => {
-    atualizarConta();
-  });
-
-  atualizarConta();
 }
