@@ -19,6 +19,56 @@
   </header>
 
   <section id="lobby" class="lobby">
+    
+<section id="account-area" class="account-area">
+  <h2>Conta Chess Arena</h2>
+
+  <div>
+    <h3>Criar conta</h3>
+    <input
+      type="text"
+      id="register-username"
+      placeholder="Nome de usuário"
+      autocomplete="username"
+    >
+    <input
+      type="email"
+      id="register-email"
+      placeholder="Seu e-mail"
+      autocomplete="email"
+    >
+    <input
+      type="password"
+      id="register-password"
+      placeholder="Sua senha"
+      autocomplete="new-password"
+    >
+    <button id="register-button">Cadastrar</button>
+  </div>
+
+  <hr>
+
+  <div>
+    <h3>Já tenho uma conta</h3>
+    <input
+      type="email"
+      id="login-email"
+      placeholder="Seu e-mail"
+      autocomplete="email"
+    >
+    <input
+      type="password"
+      id="login-password"
+      placeholder="Sua senha"
+      autocomplete="current-password"
+    >
+    <button id="login-button">Entrar</button>
+  </div>
+
+  <p id="account-message" aria-live="polite"></p>
+  <button id="logout-button" hidden>Sair da conta</button>
+</section>
+
     <h2>Jogue xadrez online</h2>
     <p>Crie uma sala ou entre em uma partida existente.</p>
 
