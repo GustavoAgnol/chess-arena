@@ -1022,7 +1022,7 @@ function definirOrientacao(invertido) {
   tabuleiro.appendChild(camadaPecas);
 }
 
-function resetParaLobby() {
+function resetParaLobby(mostrarLobby = true) {
   onlineMode = false;
   onlineColor = null;
   ultimoTotalOnline = 0;
@@ -1031,7 +1031,7 @@ function resetParaLobby() {
   resultadoProcessado = false;
   assinaturaPartida = null;
 
-  lobby.hidden = false;
+  lobby.hidden = !mostrarLobby;
   roomInfo.hidden = true;
   gameArea.hidden = true;
 

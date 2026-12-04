@@ -116,15 +116,33 @@ if (!supabaseAuth) {
 
   // SAIR
   document.getElementById("logout-button").addEventListener("click", async () => {
+    if (window.ChessOnline?.obterCodigo?.()) {
+      try {
+        await window.ChessOnline.sair();
+      } catch (erro) {
+        console.error("Erro ao sair da sala:", erro);
+      }
+    }
+
+    window.resetParaLobby?.(false);
+
     const { error } = await supabaseAuth.auth.signOut();
 
     if (error) {
       mostrarMensagem(error.message, true);
+      window.resetParaLobby?.();
       return;
     }
 
+    document.getElementById("login-email").value = "";
+    document.getElementById("login-password").value = "";
+    document.getElementById("register-username").value = "";
+    document.getElementById("register-email").value = "";
+    document.getElementById("register-password").value = "";
+
     mostrarMensagem("Você saiu da sua conta.");
     await atualizarConta();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   // ATUALIZAR INTERFACE
@@ -159,9 +177,7 @@ if (!supabaseAuth) {
       if (authShell) authShell.hidden = false;
       if (lobby) lobby.hidden = true;
       if (userChip) userChip.hidden = true;
-      if (window.Ranked) {
-        window.Ranked.render();
-      }
+      window.Ranked?.limpar?.();
     }
   }
 

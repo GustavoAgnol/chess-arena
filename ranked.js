@@ -311,6 +311,12 @@ const Ranked = (() => {
     return perfil;
   }
 
+  function limpar() {
+    perfil = null;
+    usuario = null;
+    render();
+  }
+
   function getTier() {
     return tierDe(Number(perfil?.points) || 0).atual;
   }
@@ -324,6 +330,7 @@ const Ranked = (() => {
     processarFimDeJogo,
     getPerfil,
     getTier,
+    limpar,
     render
   };
 
