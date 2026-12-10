@@ -1040,6 +1040,41 @@ function resetParaLobby(mostrarLobby = true) {
   document.getElementById("lobby-message").textContent = "";
 }
 
+// Mensagens disparadas pelo sistema de ranking após salvar o resultado.
+window.aoRegistrarPontuacao = (resultado, pontos) => {
+  const rotulo = resultado === "empate"
+    ? "Empate"
+    : resultado === "derrota"
+      ? "Derrota"
+      : "Vitória";
+
+  mensagem.textContent =
+    `${rotulo} registrado: +${pontos} ponto${pontos === 1 ? "" : "s"}.`;
+};
+
+window.aoFalharPontuacao = (erro) => {
+  console.error("Ranked: não foi possível registrar a pontuação:", erro);
+  mensagem.textContent =
+    "Não foi possível registrar a pontuação (" + (erro || "erro no servidor") +
+    "). Verifique a conexão e tente novamente.";
+};
+
+// Volta ao lobby mantendo a sessão (não faz logout).
+document.getElementById("back-to-lobby").addEventListener("click", async () => {
+  if (onlineMode) {
+    try {
+      await ChessOnline.sair();
+    } catch (erro) {
+      console.error("Erro ao sair da sala:", erro);
+    }
+  }
+
+  resetParaLobby(true);
+
+  await window.Ranked?.carregarPerfil?.();
+  window.Ranked?.carregarLeaderboard?.();
+});
+
 window.aoEncerrarSalaOnline = function() {
   Promise.resolve(ChessOnline.sair()).catch(() => {});
 

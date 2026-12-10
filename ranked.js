@@ -261,11 +261,13 @@ const Ranked = (() => {
     const sb = window.chessSupabase;
     const pontos = PONTOS[tipo] || 0;
 
-    if (!sb) return null;
+    if (!sb) return { ok: false, erro: "Supabase não conectado." };
 
     try {
       const { data: auth } = await sb.auth.getUser();
-      if (!auth?.user) return null;
+      if (!auth?.user) {
+        return { ok: false, erro: "Faça login para registrar pontos." };
+      }
 
       const { data, error } = await sb.rpc("registrar_resultado", {
         tipo
@@ -273,7 +275,7 @@ const Ranked = (() => {
 
       if (error) {
         console.error("Ranked: erro ao registrar resultado:", error.message);
-        return null;
+        return { ok: false, erro: error.message };
       }
 
       const linha = Array.isArray(data) ? data[0] : data;
@@ -282,19 +284,17 @@ const Ranked = (() => {
       render();
       carregarLeaderboard();
 
-      return { tipo, pontos };
+      return { ok: true, tipo, pontos };
     } catch (erro) {
       console.error("Ranked: falha ao registrar resultado:", erro);
-      return null;
+      return { ok: false, erro: erro?.message || String(erro) };
     }
   }
 
-  function processarFimDeJogo({ assinatura, resultado }) {
-    if (!assinatura || !resultado) return;
+  async function processarFimDeJogo({ assinatura, resultado }) {
+    if (!assinatura || !resultado) return null;
 
-    if (jogosPontuados.has(assinatura)) return;
-    jogosPontuados.add(assinatura);
-    salvarJogosPontuados();
+    if (jogosPontuados.has(assinatura)) return null;
 
     const som = resultado === "empate"
       ? "draw"
@@ -304,7 +304,19 @@ const Ranked = (() => {
 
     if (window.ChessSounds) window.ChessSounds.play(som);
 
-    registrarResultado(resultado);
+    const resposta = await registrarResultado(resultado);
+
+    if (!resposta.ok) {
+      // Só marca como pontuado quando o servidor confirmar, permitindo retry.
+      window.aoFalharPontuacao?.(resposta.erro);
+      return resposta;
+    }
+
+    jogosPontuados.add(assinatura);
+    salvarJogosPontuados();
+
+    window.aoRegistrarPontuacao?.(resultado, resposta.pontos);
+    return resposta;
   }
 
   function getPerfil() {
