@@ -113,6 +113,23 @@ URLs, o Supabase usa o Site URL e o usuário pode cair em uma página antiga.
 > Ao trocar de porta ou domínio, adicione a nova URL na lista. Cadastros feitos
 > antes da correção precisam de um novo e-mail de confirmação.
 
+### Login por nome de usuário (Edge Function)
+
+O login aceita **e-mail ou nome de usuário**. Para o nome funcionar, publique a
+Edge Function `login-com-usuario` e mantenha o `schema.sql` aplicado (coluna
+`username_norm` + índice único):
+
+```bash
+npm install -g supabase
+supabase login
+supabase link --project-ref SEU_PROJECT_REF
+supabase functions deploy login-com-usuario --no-verify-jwt
+```
+
+> As variáveis `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_ANON_KEY`
+> (ou as novas `SUPABASE_SECRET_KEY`/`SUPABASE_PUBLISHABLE_KEY`) são injetadas
+> automaticamente no ambiente da função.
+
 ### Deploy no GitHub Pages
 
 1. Envie os arquivos para o repositório.

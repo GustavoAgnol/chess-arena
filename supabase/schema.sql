@@ -43,6 +43,53 @@ create policy "profiles_update_own"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
+-- 2.1) Permissões de tabela para o PostgREST / supabase-js.
+-- Sem estes GRANTs as consultas retornam "permission denied for table profiles"
+-- (código 42501), mesmo com as políticas de RLS acima.
+grant usage on schema public to authenticated;
+grant select, insert, update on public.profiles to authenticated;
+
+-- 2.2) Backfill: cria perfis para contas antigas que ainda não têm registro.
+insert into public.profiles (id, username)
+select
+  u.id,
+  btrim(coalesce(
+    nullif(u.raw_user_meta_data ->> 'username', ''),
+    split_part(coalesce(u.email, 'jogador'), '@', 1)
+  ))
+from auth.users u
+left join public.profiles p on p.id = u.id
+where p.id is null
+on conflict (id) do nothing;
+
+-- 2.3) Coluna normalizada do username (case-insensitive e sem espaços nas pontas).
+alter table public.profiles
+  add column if not exists username_norm text
+  generated always as (lower(btrim(username))) stored;
+
+-- 2.4) Índice único de username. Só é criado se não houver duplicados;
+-- caso existam, o script avisa e você deve resolvê-los e reexecutar.
+do $$
+declare
+  duplicados integer;
+begin
+  select count(*) into duplicados
+  from (
+    select username_norm
+    from public.profiles
+    where username_norm is not null
+    group by username_norm
+    having count(*) > 1
+  ) d;
+
+  if duplicados > 0 then
+    raise notice 'Existem % username(s) duplicado(s). Resolva-os e reexecute este script para criar o indice unico.', duplicados;
+  else
+    create unique index if not exists profiles_username_norm_key
+      on public.profiles (username_norm);
+  end if;
+end $$;
+
 -- 3) Cria o perfil automaticamente no cadastro
 create or replace function public.handle_new_user()
 returns trigger
@@ -54,10 +101,10 @@ begin
   insert into public.profiles (id, username)
   values (
     new.id,
-    coalesce(
-      new.raw_user_meta_data ->> 'username',
+    btrim(coalesce(
+      nullif(new.raw_user_meta_data ->> 'username', ''),
       split_part(coalesce(new.email, 'jogador'), '@', 1)
-    )
+    ))
   )
   on conflict (id) do nothing;
 
@@ -102,7 +149,7 @@ begin
 
   -- Garante que o perfil exista (caso a trigger não tenha rodado).
   insert into public.profiles (id, username)
-  values (uid, 'Jogador')
+  values (uid, 'Jogador-' || substr(uid::text, 1, 6))
   on conflict (id) do nothing;
 
   update public.profiles

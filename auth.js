@@ -81,7 +81,14 @@ if (!supabaseAuth) {
     });
 
     if (error) {
-      mostrarMensagem(error.message, true);
+      const duplicado =
+        /duplicate key|already registered|user already exists|database error saving new user/i
+          .test(error.message || "");
+
+      mostrarMensagem(
+        duplicado ? "Nome de usuário ou e-mail já cadastrado." : error.message,
+        true
+      );
       return;
     }
 
@@ -90,29 +97,76 @@ if (!supabaseAuth) {
 
   // LOGIN
   document.getElementById("login-button").addEventListener("click", async () => {
-    const email = document.getElementById("login-email").value.trim();
+    const identificador = document.getElementById("login-email").value.trim();
     const password = document.getElementById("login-password").value;
 
-    if (!email || !password) {
-      mostrarMensagem("Informe e-mail e senha.", true);
+    if (!identificador || !password) {
+      mostrarMensagem("Informe e-mail (ou usuário) e senha.", true);
       return;
     }
 
     mostrarMensagem("Entrando...");
 
-    const { error } = await supabaseAuth.auth.signInWithPassword({
-      email,
-      password
-    });
+    try {
+      // E-mail: fluxo direto do Supabase.
+      if (identificador.includes("@")) {
+        const { error } = await supabaseAuth.auth.signInWithPassword({
+          email: identificador,
+          password
+        });
 
-    if (error) {
-      mostrarMensagem(error.message, true);
-      return;
+        if (error) {
+          mostrarMensagem(error.message, true);
+          return;
+        }
+      } else {
+        // Usuário: a Edge Function resolve o e-mail e devolve a sessão.
+        const { data, error } = await supabaseAuth.functions.invoke(
+          "login-com-usuario",
+          { body: { nome: identificador, senha: password } }
+        );
+
+        if (error || !data?.access_token || !data?.refresh_token) {
+          mostrarMensagem(await mensagemErroLogin(error, data), true);
+          return;
+        }
+
+        const { error: erroSessao } = await supabaseAuth.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token
+        });
+
+        if (erroSessao) {
+          mostrarMensagem(erroSessao.message, true);
+          return;
+        }
+      }
+
+      mostrarMensagem("Login realizado com sucesso!");
+      await atualizarConta();
+    } catch (erro) {
+      console.error("Erro ao entrar:", erro);
+      mostrarMensagem("Não foi possível entrar. Tente novamente.", true);
+    }
+  });
+
+  async function mensagemErroLogin(error, data) {
+    if (data?.erro) return data.erro;
+    if (error?.context?.status === 404) {
+      return "Login por usuário indisponível. Configure a Edge Function.";
     }
 
-    mostrarMensagem("Login realizado com sucesso!");
-    await atualizarConta();
-  });
+    if (error?.context && typeof error.context.json === "function") {
+      try {
+        const corpo = await error.context.json();
+        if (corpo?.erro) return corpo.erro;
+      } catch {
+        // Mantém a mensagem padrão.
+      }
+    }
+
+    return "Usuário ou senha inválidos.";
+  }
 
   // SAIR
   document.getElementById("logout-button").addEventListener("click", async () => {
