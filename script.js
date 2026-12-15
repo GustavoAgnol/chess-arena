@@ -402,7 +402,7 @@ function desenharTabuleiro() {
 
     casa.innerHTML = "";
 
-    casa.classList.remove("selected", "last-move");
+    casa.classList.remove("selected", "last-move", "in-check", "checkmate");
 
     if (nome[0] === "a") {
       const coordenada = document.createElement("span");
@@ -441,6 +441,19 @@ function desenharTabuleiro() {
       casa.appendChild(marcador);
     }
   });
+  if (jogo.in_check()) {
+  const reiEmXeque = jogo.king(jogo.turn());
+
+  const casaRei = document.querySelector(
+    `.square[data-square="${reiEmXeque}"]`
+  );
+
+  casaRei?.classList.add("in-check");
+
+  if (jogo.in_checkmate()) {
+    casaRei?.classList.add("checkmate");
+  }
+}
 
   desenharPecas();
   atualizarInformacoes();
