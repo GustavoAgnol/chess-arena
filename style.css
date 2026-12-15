@@ -1376,3 +1376,33 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+.square {
+  position: relative;
+}
+
+.square.in-check::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(194, 13, 0, 0.9) 0%,
+    rgba(194, 13, 0, 0.55) 38%,
+    rgba(194, 13, 0, 0) 75%
+  );
+  z-index: 1;
+}
+
+.square.checkmate::before {
+  content: "#";
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  color: #c20d00;
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1;
+  z-index: 3;
+  pointer-events: none;
+}
