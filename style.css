@@ -1406,3 +1406,11 @@ footer {
   z-index: 3;
   pointer-events: none;
 }
+.piece-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
