@@ -441,20 +441,37 @@ function desenharTabuleiro() {
       casa.appendChild(marcador);
     }
   });
-  if (jogo.in_check()) {
-  const reiEmXeque = jogo.king(jogo.turn());
+ if (jogo.in_check()) {
+  const tabuleiroAtual = jogo.board();
+  const colunas = "abcdefgh";
+  let casaRei = null;
 
-  const casaRei = document.querySelector(
-    `.square[data-square="${reiEmXeque}"]`
-  );
+  for (let linha = 0; linha < 8; linha++) {
+    for (let coluna = 0; coluna < 8; coluna++) {
+      const peca = tabuleiroAtual[linha][coluna];
 
-  casaRei?.classList.add("in-check");
+      if (peca && peca.type === "k" && peca.color === jogo.turn()) {
+        const nomeCasa = colunas[coluna] + (8 - linha);
 
-  if (jogo.in_checkmate()) {
-    casaRei?.classList.add("checkmate");
+        casaRei = document.querySelector(
+          `.square[data-square="${nomeCasa}"]`
+        );
+
+        break;
+      }
+    }
+
+    if (casaRei) break;
+  }
+
+  if (casaRei) {
+    casaRei.classList.add("in-check");
+
+    if (jogo.in_checkmate()) {
+      casaRei.classList.add("checkmate");
+    }
   }
 }
-
   desenharPecas();
   atualizarInformacoes();
 }
