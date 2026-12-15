@@ -63,10 +63,23 @@ function ehLanceDeLivro(numeroJogada) {
 
 
 const simbolos = {
-  w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
-  b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }
+  w: {
+    k: "pecas/white_king.png",
+    q: "pecas/white_queen.png",
+    r: "pecas/white_rook.png",
+    b: "pecas/white_bishop.png",
+    n: "pecas/white_knight.png",
+    p: "pecas/white_pawn.png"
+  },
+  b: {
+    k: "pecas/black_king.png",
+    q: "pecas/black_queen.png",
+    r: "pecas/black_rook.png",
+    b: "pecas/black_bishop.png",
+    n: "pecas/black_knight.png",
+    p: "pecas/black_pawn.png"
+  }
 };
-
 // =====================================
 // CONEXÃO COM STOCKFISH
 // =====================================
@@ -368,7 +381,15 @@ function desenharPecas() {
       }
 
       elemento.dataset.square = nome;
-      elemento.textContent = simbolos[peca.color][peca.type];
+     let imagem = elemento.querySelector("img");
+
+if (!imagem) {
+  elemento.innerHTML = '<img class="piece-image" draggable="false">';
+  imagem = elemento.querySelector("img");
+}
+
+imagem.src = simbolos[peca.color][peca.type];
+imagem.alt = `${peca.color === "w" ? "Branca" : "Preta"} - ${peca.type}`;
 
       elemento.classList.toggle("white-piece", peca.color === "w");
       elemento.classList.toggle("black-piece", peca.color === "b");
