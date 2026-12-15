@@ -64,20 +64,20 @@ function ehLanceDeLivro(numeroJogada) {
 
 const simbolos = {
   w: {
-    k: "pecas/white_king.png",
-    q: "pecas/white_queen.png",
-    r: "pecas/white_rook.png",
-    b: "pecas/white_bishop.png",
-    n: "pecas/white_knight.png",
-    p: "pecas/white_pawn.png"
+    k: "white_king.png",
+    q: "white_queen.png",
+    r: "white_rook.png",
+    b: "white_bishop.png",
+    n: "white_knight.png",
+    p: "white_pawn.png"
   },
   b: {
-    k: "pecas/black_king.png",
-    q: "pecas/black_queen.png",
-    r: "pecas/black_rook.png",
-    b: "pecas/black_bishop.png",
-    n: "pecas/black_knight.png",
-    p: "pecas/black_pawn.png"
+    k: "black_king.png",
+    q: "black_queen.png",
+    r: "black_rook.png",
+    b: "black_bishop.png",
+    n: "black_knight.png",
+    p: "black_pawn.png"
   }
 };
 // =====================================
